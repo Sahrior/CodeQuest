@@ -4,6 +4,9 @@ import { AuthShell } from "./Login";
 import { API_URL } from "../api";
 import "./Signup.css";
 
+const DOCUMENT_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
 export default function Signup() {
   const navigate = useNavigate();
   const [role, setRole] = useState("Student");
@@ -33,6 +36,19 @@ export default function Signup() {
 
     setError("");
     setSuccess("");
+
+    if (role === "Company" && form.document) {
+      if (!DOCUMENT_TYPES.includes(form.document.type)) {
+        setError("The document must be a PDF, JPG or PNG file");
+        return;
+      }
+
+      if (form.document.size > MAX_DOCUMENT_BYTES) {
+        setError("The document must be 10 MB or smaller");
+        return;
+      }
+    }
+
     setLoading(true);
 
     const fields = { ...form };
@@ -40,11 +56,24 @@ export default function Signup() {
     delete fields.agree;
 
     try {
-      const res = await fetch(`${API_URL}/api/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, role }),
-      });
+      let options;
+
+      if (role === "Company") {
+        const body = new FormData();
+        Object.entries(fields).forEach(([key, value]) => body.append(key, value));
+        body.append("role", role);
+        if (form.document) body.append("document", form.document);
+
+        options = { method: "POST", body };
+      } else {
+        options = {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...fields, role }),
+        };
+      }
+
+      const res = await fetch(`${API_URL}/api/auth/signup`, options);
       const data = await res.json();
 
       if (!res.ok) {
@@ -129,13 +158,13 @@ export default function Signup() {
             <div className="au-field">
               <label htmlFor="password">Password</label>
               <input id="password" name="password" type="password" placeholder="••••••••" onChange={handleChange} required />
-              <span className="au-hint">At least 8 characters, with letters and numbers.</span>
+              <span className="au-hint">At least 8 characters.</span>
             </div>
             <div className="au-field">
               <label htmlFor="document">Business verification document</label>
               <label className="au-upload" htmlFor="document">
                 <span>{form.document ? form.document.name : "Upload your business license or tax ID"}</span>
-                <small>PDF, JPG, or PNG (max. 10MB)</small>
+                <small>PDF, JPG, or PNG (max. 10MB). Only admins can see it.</small>
               </label>
               <input id="document" name="document" type="file" accept=".pdf,.jpg,.jpeg,.png" className="au-file" onChange={handleChange} />
             </div>
