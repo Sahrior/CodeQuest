@@ -14,6 +14,9 @@ import CompanyHome from "./Company/Company_Pages/CompanyHome";
 import AdminHome from "./Admin/Admin_Pages/AdminHome";
 import Game2 from "./Student/Student_Pages/Game2";
 import Game3 from "./Student/Student_Pages/Game3";
+import CompanyProfile from "./Company/Company_Pages/CompanyProfile";
+import CreateJob from "./Company/Company_Pages/CreateJob";
+import ManageJobs from "./Company/Company_Pages/ManageJobs";
 
 
 export default function App() {
@@ -105,6 +108,31 @@ export default function App() {
           </ProtectedRoute>
         } 
       />
+
+      <Route
+  path="/company/profile"
+  element={
+    <ProtectedRoute role="Company">
+      <CompanyProfile />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/company/create-job"
+  element={
+    <ProtectedRoute role="Company">
+      <CreateJob />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/company/jobs"
+  element={
+    <ProtectedRoute role="Company">
+      <ManageJobs />
+    </ProtectedRoute>
+  }
+/>
 
 
       <Route
