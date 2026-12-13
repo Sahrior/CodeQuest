@@ -12,6 +12,10 @@ import Games from "./Student/Student_Pages/Games";
 import Game1 from "./Student/Student_Pages/Game1";
 import CompanyHome from "./Company/Company_Pages/CompanyHome";
 import AdminHome from "./Admin/Admin_Pages/AdminHome";
+import AdminCompanies from "./Admin/Admin_Pages/AdminCompanies";
+import AdminPosts from "./Admin/Admin_Pages/AdminPosts";
+import AdminContests from "./Admin/Admin_Pages/AdminContests";
+import AdminInterviews from "./Admin/Admin_Pages/AdminInterviews";
 import Game2 from "./Student/Student_Pages/Game2";
 import Game3 from "./Student/Student_Pages/Game3";
 import CompanyProfile from "./Company/Company_Pages/CompanyProfile";
@@ -148,6 +152,38 @@ export default function App() {
         element={
           <ProtectedRoute role="Admin">
             <AdminHome />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/companies"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminCompanies />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/posts"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminPosts />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contests"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminContests />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/interviews"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminInterviews />
           </ProtectedRoute>
         }
       />

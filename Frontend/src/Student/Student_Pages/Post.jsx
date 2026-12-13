@@ -11,12 +11,23 @@ const PREVIEW_LENGTH = 320;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
-const request = async (navigate, path, { method = "GET", body } = {}) => {
+const REPORT_REASONS = [
+  { key: "spam", label: "Spam or advertising" },
+  { key: "harassment", label: "Harassment or bullying" },
+  { key: "inappropriate", label: "Inappropriate or offensive content" },
+  { key: "misinformation", label: "False or misleading information" },
+  { key: "other", label: "Something else" },
+];
+
+const request = async (navigate, path, { method = "GET", body, json = false } = {}) => {
   let res;
   try {
     res = await fetch(`${API_URL}/api/posts${path}`, {
       method,
-      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        ...(json ? { "Content-Type": "application/json" } : {}),
+      },
       body,
     });
   } catch {
@@ -78,7 +89,63 @@ function HeartIcon({ filled }) {
   );
 }
 
-function PostCard({ post, onLike, onDelete }) {
+function ReportDialog({ onCancel, onSubmit, submitting }) {
+  const [reason, setReason] = useState("");
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && !submitting && onCancel();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onCancel, submitting]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-stone-900/50 p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && !submitting && onCancel()}
+    >
+      <div role="dialog" aria-modal="true" aria-label="Report post" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <h2 className="m-0 text-base font-bold text-stone-900">Report this post</h2>
+        <p className="m-0 mt-1 text-sm text-stone-500">
+          Why does this post break the community guidelines? Our team will review it.
+        </p>
+
+        <div className="mt-4 flex flex-col gap-2">
+          {REPORT_REASONS.map((item) => (
+            <label
+              key={item.key}
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${
+                reason === item.key
+                  ? "border-orange-400 bg-orange-50 font-semibold text-stone-900"
+                  : "border-orange-100 text-stone-700 hover:bg-orange-50"
+              }`}
+            >
+              <input
+                type="radio"
+                name="report-reason"
+                value={item.key}
+                checked={reason === item.key}
+                onChange={() => setReason(item.key)}
+                className="accent-orange-500"
+              />
+              {item.label}
+            </label>
+          ))}
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onCancel} disabled={submitting} className={btnOutline}>
+            Cancel
+          </button>
+          <button type="button" onClick={() => onSubmit(reason)} disabled={!reason || submitting} className={btnSolid}>
+            {submitting ? "Reporting..." : "Report"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PostCard({ post, onLike, onDelete, onReport }) {
   const [expanded, setExpanded] = useState(false);
 
   const isLong = post.content.length > PREVIEW_LENGTH;
@@ -126,6 +193,19 @@ function PostCard({ post, onLike, onDelete }) {
             Delete
           </button>
         )}
+
+        {!post.is_mine &&
+          (post.reported_by_me ? (
+            <span className="px-2 py-1 text-xs font-medium text-stone-400">Reported</span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onReport(post)}
+              className="cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-stone-400 hover:bg-red-50 hover:text-red-600"
+            >
+              Report
+            </button>
+          ))}
       </header>
 
       {text && (
@@ -187,6 +267,8 @@ const Post = () => {
   const [image, setImage] = useState(null);
   const [posting, setPosting] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     if (!localStorage.getItem("token")) {
@@ -320,6 +402,26 @@ const Post = () => {
     }
   };
 
+  const submitReport = async (reason) => {
+    if (!reportTarget || reporting) return;
+    setReporting(true);
+
+    try {
+      const data = await request(navigate, `/${reportTarget.post_id}/report`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+        json: true,
+      });
+      patchPost(reportTarget.post_id, { reported_by_me: true });
+      setNotice({ type: "ok", text: data.message });
+      setReportTarget(null);
+    } catch (err) {
+      setNotice({ type: "error", text: err.message });
+    } finally {
+      setReporting(false);
+    }
+  };
+
   const loadMore = async () => {
     if (!posts || posts.length === 0 || loadingMore) return;
 
@@ -357,6 +459,14 @@ const Post = () => {
         >
           {notice.text}
         </div>
+      )}
+
+      {reportTarget && (
+        <ReportDialog
+          submitting={reporting}
+          onCancel={() => setReportTarget(null)}
+          onSubmit={submitReport}
+        />
       )}
 
       <main className="mx-auto max-w-[720px] px-5 pb-16 pt-6">
@@ -476,7 +586,13 @@ const Post = () => {
         ) : (
           <div className="flex flex-col gap-4">
             {posts.map((post) => (
-              <PostCard key={post.post_id} post={post} onLike={toggleLike} onDelete={deletePost} />
+              <PostCard
+                key={post.post_id}
+                post={post}
+                onLike={toggleLike}
+                onDelete={deletePost}
+                onReport={setReportTarget}
+              />
             ))}
 
             {hasMore && (
