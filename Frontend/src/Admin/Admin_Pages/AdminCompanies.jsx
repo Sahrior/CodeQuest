@@ -1,69 +1,242 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AdminLayout from "../Admin_Components/AdminLayout";
-import { adminRequest, btnOutline, cardCls, formatMoney, timeAgo } from "../Admin_Components/adminUtils";
+import { Avatar, Modal, StatusBadge, Toast } from "../Admin_Components/adminShared";
+import { adminFetchBlob, adminRequest, btnDanger, btnOutline, btnSuccess, cardCls, formatDate, useNoticeTimeout } from "../Admin_Components/adminUtils";
 
-const ACTIVITY_STYLES = {
-  company_registered: { bg: "bg-sky-50", fg: "text-sky-600", d: "M3 21h18M5 21V7l7-4 7 4v14" },
-  company_verified: { bg: "bg-emerald-50", fg: "text-emerald-600", d: "M5 13l4 4L19 7" },
-  company_rejected: { bg: "bg-red-50", fg: "text-red-500", d: "M6 6l12 12M18 6L6 18" },
-  post_reported: { bg: "bg-red-50", fg: "text-red-500", d: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" },
-  contest_created: { bg: "bg-orange-50", fg: "text-orange-500", d: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" },
-};
+const TABS = [
+  { key: "", label: "All", count: "all" },
+  { key: "pending", label: "Pending", count: "pending" },
+  { key: "approved", label: "Approved", count: "approved" },
+  { key: "rejected", label: "Rejected", count: "rejected" },
+];
 
-function StatCard({ label, value, note, noteTone = "text-emerald-600" }) {
+function Detail({ label, children }) {
   return (
-    <div className={`${cardCls} px-5 py-4`}>
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-        <span className="text-2xl font-bold text-slate-900">{value}</span>
-        {note && <span className={`text-xs font-medium ${noteTone}`}>{note}</span>}
-      </div>
+    <div className="min-w-0">
+      <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</dt>
+      <dd className="m-0 mt-0.5 truncate text-sm text-slate-800">{children || "-"}</dd>
     </div>
   );
 }
 
-function AttentionLink({ to, count, label, tone }) {
+// Loads the private verification paper (needs the admin token, so it cannot be a plain link).
+function DocumentViewer({ companyId, hasDocument }) {
+  const navigate = useNavigate();
+  const [state, setState] = useState({ loading: hasDocument, url: null, type: "", error: "" });
+
+  useEffect(() => {
+    if (!hasDocument) return;
+
+    let cancelled = false;
+    let objectUrl = null;
+
+    adminFetchBlob(navigate, `/companies/${companyId}/document`)
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setState({ loading: false, url: objectUrl, type: blob.type, error: "" });
+      })
+      .catch((err) => {
+        if (!cancelled) setState({ loading: false, url: null, type: "", error: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [companyId, hasDocument, navigate]);
+
+  if (!hasDocument) {
+    return (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-6 text-center text-sm text-amber-800">
+        This company has not uploaded a verification document.
+      </div>
+    );
+  }
+
+  if (state.loading) {
+    return <p className="py-10 text-center text-sm text-slate-500">Loading document...</p>;
+  }
+
+  if (state.error) {
+    return <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-sm text-red-700">{state.error}</p>;
+  }
+
+  const isPdf = state.type === "application/pdf";
+
   return (
-    <Link
-      to={to}
-      className={`flex items-center justify-between gap-3 rounded-xl border px-5 py-3 no-underline transition-colors ${
-        count > 0 ? tone : "border-slate-100 bg-white text-slate-500"
-      }`}
-    >
-      <span className="text-sm font-semibold">
-        <span className="mr-2 text-lg font-bold">{count}</span>
-        {label}
-      </span>
-      <span className="text-sm font-semibold">Review →</span>
-    </Link>
+    <div>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+        {isPdf ? (
+          <iframe title="Verification document" src={state.url} className="block h-[420px] w-full border-0" />
+        ) : (
+          <img src={state.url} alt="Verification document" className="mx-auto block max-h-[420px] w-auto max-w-full object-contain" />
+        )}
+      </div>
+      <a
+        href={state.url}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-2 inline-block text-xs font-semibold text-orange-600 hover:text-orange-700"
+      >
+        Open in a new tab ↗
+      </a>
+    </div>
   );
 }
 
-const tooltipStyle = { borderRadius: 8, border: "1px solid #f1f5f9", fontSize: 12 };
-const axisTick = { fontSize: 10, fill: "#94a3b8", fontWeight: 600 };
-
-export default function AdminHome() {
+function CompanyModal({ companyId, onClose, onChanged, notify }) {
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
+  const [company, setCompany] = useState(null);
   const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    adminRequest(navigate, "/dashboard")
+    adminRequest(navigate, `/companies/${companyId}`)
+      .then((data) => !cancelled && setCompany(data.company))
+      .catch((err) => !cancelled && setError(err.message));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, navigate]);
+
+  const review = async (action) => {
+    setBusy(true);
+
+    try {
+      const data = await adminRequest(navigate, `/companies/${companyId}/${action}`, {
+        method: "POST",
+        body: action === "reject" ? { reason } : undefined,
+      });
+      notify({ type: "ok", text: data.message });
+      onChanged();
+      onClose();
+    } catch (err) {
+      notify({ type: "error", text: err.message });
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title="Company review" onClose={onClose} wide>
+      {error ? (
+        <p className="m-0 py-8 text-center text-sm text-red-600">{error}</p>
+      ) : !company ? (
+        <p className="m-0 py-8 text-center text-sm text-slate-500">Loading...</p>
+      ) : (
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center gap-4">
+            <Avatar name={company.company_name} src={company.logo_url} size={56} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-lg font-bold text-slate-900">{company.company_name}</div>
+              <div className="truncate text-sm text-slate-500">{company.email}</div>
+            </div>
+            <StatusBadge status={company.status} />
+          </div>
+
+          {company.status === "rejected" && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <strong>This account is banned.</strong> The company cannot log in or use the platform.
+              {company.rejection_reason && <div className="mt-1">Reason: {company.rejection_reason}</div>}
+            </div>
+          )}
+
+          <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <Detail label="Industry">{company.industry}</Detail>
+            <Detail label="Website">{company.website}</Detail>
+            <Detail label="Contact email">{company.contact_email}</Detail>
+            <Detail label="Phone">{company.contact_phone}</Detail>
+            <Detail label="Registered">{formatDate(company.created_at)}</Detail>
+            <Detail label="Jobs posted">{String(company.job_count)}</Detail>
+            {company.verified_at && (
+              <Detail label={company.status === "rejected" ? "Rejected on" : "Reviewed on"}>
+                {formatDate(company.verified_at)}
+                {company.reviewed_by ? ` by ${company.reviewed_by}` : ""}
+              </Detail>
+            )}
+          </dl>
+
+          <div>
+            <h3 className="m-0 mb-2 text-sm font-bold text-slate-900">Submitted verification paper</h3>
+            <DocumentViewer companyId={company.company_id} hasDocument={company.has_document} />
+          </div>
+
+          {rejecting ? (
+            <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
+              <p className="m-0 text-sm font-semibold text-red-700">
+                Reject {company.company_name}? Its account will be banned and its open jobs will be closed.
+              </p>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="Reason for rejection (optional)"
+                className="mt-3 w-full resize-none rounded-lg border border-red-200 bg-white px-3 py-2 text-sm outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+              />
+              <div className="mt-3 flex justify-end gap-2">
+                <button type="button" className={btnOutline} disabled={busy} onClick={() => setRejecting(false)}>
+                  Cancel
+                </button>
+                <button type="button" className={btnDanger} disabled={busy} onClick={() => review("reject")}>
+                  {busy ? "Rejecting..." : "Reject & ban company"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" className={btnOutline} onClick={onClose}>
+                Close
+              </button>
+              {company.status !== "rejected" && (
+                <button type="button" className={btnDanger} disabled={busy} onClick={() => setRejecting(true)}>
+                  Reject
+                </button>
+              )}
+              {company.status !== "approved" && (
+                <button type="button" className={btnSuccess} disabled={busy} onClick={() => review("approve")}>
+                  {busy ? "Saving..." : company.status === "rejected" ? "Approve & lift ban" : "Approve"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export default function AdminCompanies() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState("pending");
+  const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  useNoticeTimeout(notice, setNotice);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (debounced) params.set("q", debounced);
+
+    adminRequest(navigate, `/companies?${params}`)
       .then((result) => {
         if (!cancelled) {
           setData(result);
@@ -77,159 +250,116 @@ export default function AdminHome() {
     return () => {
       cancelled = true;
     };
-  }, [navigate, reloadKey]);
+  }, [status, debounced, reloadKey, navigate]);
 
-  let body;
+  const closeModal = useCallback(() => setSelected(null), []);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  if (error) {
-    body = (
-      <div className={`${cardCls} p-10 text-center`}>
-        <p className="m-0 mb-4 text-sm text-red-600">{error}</p>
-        <button
-          type="button"
-          className={btnOutline}
-          onClick={() => {
-            setError("");
-            setData(null);
-            setReloadKey((k) => k + 1);
-          }}
-        >
-          Try again
-        </button>
+  return (
+    <AdminLayout title="Companies">
+      <Toast notice={notice} />
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => {
+                setData(null);
+                setStatus(tab.key);
+              }}
+              className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                status === tab.key
+                  ? "border-orange-500 bg-orange-500 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {tab.label}
+              {data && <span className="ml-1.5 opacity-80">{data.counts[tab.count]}</span>}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name or email"
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:w-64"
+        />
       </div>
-    );
-  } else if (!data) {
-    body = <p className="py-24 text-center text-sm text-slate-500">Loading dashboard...</p>;
-  } else {
-    const { stats, revenue, activity_chart: activityChart, recent_activity: recent } = data;
 
-    body = (
-      <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Total students"
-            value={stats.students.total.toLocaleString()}
-            note={stats.students.this_month > 0 ? `▲ ${stats.students.this_month} this month` : "No new this month"}
-            noteTone={stats.students.this_month > 0 ? "text-emerald-600" : "text-slate-400"}
-          />
-          <StatCard
-            label="Companies"
-            value={stats.companies.total.toLocaleString()}
-            note={stats.companies.this_month > 0 ? `▲ ${stats.companies.this_month} new` : "No new this month"}
-            noteTone={stats.companies.this_month > 0 ? "text-emerald-600" : "text-slate-400"}
-          />
-          <StatCard
-            label="Active contests"
-            value={stats.active_contests}
-            note={stats.active_contests > 0 ? "Ongoing" : "None running"}
-            noteTone={stats.active_contests > 0 ? "text-orange-500" : "text-slate-400"}
-          />
-          <StatCard
-            label="Premium users"
-            value={stats.premium.total.toLocaleString()}
-            note={stats.premium.this_month > 0 ? `▲ ${stats.premium.this_month} this month` : "No new this month"}
-            noteTone={stats.premium.this_month > 0 ? "text-emerald-600" : "text-slate-400"}
-          />
+      {error ? (
+        <div className={`${cardCls} p-10 text-center`}>
+          <p className="m-0 mb-4 text-sm text-red-600">{error}</p>
+          <button type="button" className={btnOutline} onClick={reload}>
+            Try again
+          </button>
         </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <AttentionLink
-            to="/admin/companies"
-            count={stats.companies.pending}
-            label={stats.companies.pending === 1 ? "company waiting for approval" : "companies waiting for approval"}
-            tone="border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-          />
-          <AttentionLink
-            to="/admin/posts"
-            count={stats.posts.reported}
-            label={stats.posts.reported === 1 ? "reported post to review" : "reported posts to review"}
-            tone="border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-          />
+      ) : !data ? (
+        <p className="py-20 text-center text-sm text-slate-500">Loading companies...</p>
+      ) : data.companies.length === 0 ? (
+        <div className={`${cardCls} p-12 text-center`}>
+          <p className="m-0 text-sm font-semibold text-slate-800">No companies found</p>
+          <p className="m-0 mt-1 text-xs text-slate-500">
+            {status === "pending" && !debounced ? "Nothing is waiting for approval right now." : "Try another filter or search."}
+          </p>
         </div>
-
-        <section className={`${cardCls} p-6`}>
-          <div className="flex items-start justify-between gap-4">
-            <h2 className="m-0 text-sm font-bold text-slate-900">Monthly Revenue</h2>
-            <div className="text-right">
-              <div className="text-2xl font-extrabold text-orange-500">{formatMoney(revenue.this_month)}</div>
-              <div className="text-[11px] text-slate-400">This month</div>
-            </div>
-          </div>
-          <div className="mt-2 h-60">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenue.series} margin={{ top: 10, right: 8, left: 8, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#fb923c" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#fb923c" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
-                <YAxis hide domain={[0, (max) => Math.max(max, 10)]} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v) => [formatMoney(v), "Revenue"]} />
-                <Area type="monotone" dataKey="value" stroke="#fb923c" strokeWidth={3} fill="url(#revenueFill)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-          <section className={`${cardCls} p-6 lg:col-span-3`}>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="m-0 text-sm font-bold text-slate-900">Platform Activity</h2>
-                <p className="m-0 mt-0.5 text-[11px] text-slate-400">Submissions &amp; contests activity</p>
-              </div>
-              <span className="rounded bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-500">
-                Monthly
-              </span>
-            </div>
-            <div className="mt-4 h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={activityChart} margin={{ top: 10, right: 4, left: -20, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#fff7ed" }} />
-                  <Bar dataKey="submissions" name="Submissions" fill="#fdba74" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="contests" name="Contests" fill="#fb923c" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-
-          <section className={`${cardCls} p-6 lg:col-span-2`}>
-            <h2 className="m-0 text-sm font-bold text-slate-900">Recent Activity</h2>
-            {recent.length === 0 ? (
-              <p className="m-0 mt-6 text-center text-sm text-slate-400">Nothing has happened yet.</p>
-            ) : (
-              <ul className="m-0 mt-4 flex list-none flex-col gap-4 p-0">
-                {recent.map((item, index) => {
-                  const style = ACTIVITY_STYLES[item.type] || ACTIVITY_STYLES.contest_created;
-
-                  return (
-                    <li key={`${item.type}-${index}`} className="flex items-center gap-3">
-                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${style.bg} ${style.fg}`}>
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d={style.d} />
-                        </svg>
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-semibold text-slate-800">{item.title}</div>
-                        <div className="truncate text-[11px] text-slate-400">
-                          {item.detail} · {timeAgo(item.at)}
+      ) : (
+        <div className={`${cardCls} overflow-hidden`}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th className="px-5 py-3">Company</th>
+                  <th className="px-5 py-3">Industry</th>
+                  <th className="px-5 py-3">Registered</th>
+                  <th className="px-5 py-3">Paper</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.companies.map((c) => (
+                  <tr key={c.company_id} className="border-b border-slate-50 last:border-0 hover:bg-orange-50/40">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={c.company_name} src={c.logo_url} size={36} />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-slate-900">{c.company_name}</div>
+                          <div className="truncate text-xs text-slate-500">{c.email}</div>
                         </div>
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+                    </td>
+                    <td className="px-5 py-3 text-sm text-slate-600">{c.industry || "-"}</td>
+                    <td className="whitespace-nowrap px-5 py-3 text-sm text-slate-600">{formatDate(c.created_at)}</td>
+                    <td className="px-5 py-3 text-xs font-semibold">
+                      {c.has_document ? (
+                        <span className="text-emerald-600">Submitted</span>
+                      ) : (
+                        <span className="text-slate-400">None</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge status={c.status} />
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <button type="button" className={btnOutline} onClick={() => setSelected(c.company_id)}>
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  return <AdminLayout title="Dashboard Overview">{body}</AdminLayout>;
+      {selected && (
+        <CompanyModal companyId={selected} onClose={closeModal} onChanged={reload} notify={setNotice} />
+      )}
+    </AdminLayout>
+  );
 }
