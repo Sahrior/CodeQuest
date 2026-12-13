@@ -114,4 +114,5 @@ module.exports = {
     makeUploader,
     runUpload,
     deleteStoredFile,
+    resolveStoredPath,
 };

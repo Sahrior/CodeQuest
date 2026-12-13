@@ -49,6 +49,10 @@ app.use("/api/posts", postRoutes);
 const companyRoutes = require("./routes/company");
 app.use("/api/company", companyRoutes);
 
+// admin routes
+const adminRoutes = require("./routes/admin");
+app.use("/api/admin", adminRoutes);
+
 app.get("/", (req, res) => {
     res.json({ message: "CodeQuest API is running" });
 });
