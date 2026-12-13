@@ -143,7 +143,7 @@ router.post("/signup", runUpload(documentUploader, MAX_DOCUMENT_MB), async (req,
 
 const loginQueries = {
     Student: "SELECT student_id AS id, name, password_hash FROM student WHERE email = ?",
-    Company: "SELECT company_id AS id, company_name AS name, password_hash FROM company WHERE email = ?",
+    Company: "SELECT company_id AS id, company_name AS name, password_hash, verification_status FROM company WHERE email = ?",
     Admin: "SELECT admin_id AS id, name, password_hash FROM admin WHERE login_key = ?",
 };
 
@@ -163,6 +163,13 @@ router.post("/login", async (req, res) => {
 
         if (!passwordMatches) {
             return res.status(401).json({ message: "Invalid credentials" });
+        }
+
+        if (role === "Company" && user.verification_status === "rejected") {
+            return res.status(403).json({
+                message:
+                    "This company account has been banned because its verification was rejected. Please contact CodeQuest support.",
+            });
         }
 
         return res.json({
