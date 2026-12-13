@@ -13,6 +13,7 @@ const router = express.Router();
 const REQUIRE_ADMIN_APPROVAL = false;
 
 const PAGE_SIZE = 10;
+const REPORT_REASONS = ["spam", "harassment", "inappropriate", "misinformation", "other"];
 const MAX_LENGTH = 2000;
 const MAX_POSTS_PER_HOUR = 10;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -114,7 +115,8 @@ const POST_COLUMNS = `
     p.post_id, p.content, p.image_url, p.status, p.created_at,
     s.student_id AS author_id, s.name, s.headline, s.profile_pic_url,
     (SELECT COUNT(*) FROM post_like pl WHERE pl.post_id = p.post_id) AS like_count,
-    EXISTS(SELECT 1 FROM post_like pl2 WHERE pl2.post_id = p.post_id AND pl2.student_id = ?) AS liked_by_me
+    EXISTS(SELECT 1 FROM post_like pl2 WHERE pl2.post_id = p.post_id AND pl2.student_id = ?) AS liked_by_me,
+    EXISTS(SELECT 1 FROM post_report pr WHERE pr.post_id = p.post_id AND pr.student_id = ?) AS reported_by_me
 `;
 
 const VISIBLE_TO_ME = `
@@ -132,6 +134,7 @@ const formatPost = (row, viewerId) => ({
     created_at: row.created_at,
     like_count: toNumber(row.like_count),
     liked_by_me: Boolean(row.liked_by_me),
+    reported_by_me: Boolean(row.reported_by_me),
     is_mine: row.author_id === viewerId,
     author: {
         id: row.author_id,
@@ -166,7 +169,7 @@ router.get("/", requireAuth("Student"), async (req, res) => {
     const where = scope === "mine" ? "p.student_id = ?" : VISIBLE_TO_ME;
     const scopeParams = scope === "mine" ? [me] : [me, me, me];
 
-    const params = [me, ...scopeParams];
+    const params = [me, me, ...scopeParams];
     if (before) params.push(before);
     params.push(PAGE_SIZE + 1);
 
@@ -253,7 +256,7 @@ router.post("/", requireAuth("Student"), runUpload, async (req, res) => {
              FROM post p
              JOIN student s ON s.student_id = p.student_id
              WHERE p.post_id = ?`,
-            [me, result.insertId]
+            [me, me, result.insertId]
         );
 
         return res.status(201).json({
@@ -343,6 +346,50 @@ router.delete("/:id/like", requireAuth("Student"), async (req, res) => {
         return res.json({ liked: false, like_count: await countLikes(postId) });
     } catch (err) {
         console.log("Unlike post error:", err);
+        return res.status(500).json({ message: "Something went wrong on the server" });
+    }
+});
+
+router.post("/:id/report", requireAuth("Student"), async (req, res) => {
+    const me = req.user.id;
+    const postId = parseId(req.params.id);
+    const reason = typeof req.body?.reason === "string" ? req.body.reason : "other";
+
+    if (!postId) {
+        return res.status(400).json({ message: "Invalid post" });
+    }
+
+    if (!REPORT_REASONS.includes(reason)) {
+        return res.status(400).json({ message: "Please choose a valid reason" });
+    }
+
+    try {
+        const post = await loadVisiblePost(me, postId);
+
+        if (!post) {
+            return res.status(404).json({ message: "Post not found" });
+        }
+
+        const owner = await query("SELECT student_id FROM post WHERE post_id = ?", [postId]);
+
+        if (owner[0].student_id === me) {
+            return res.status(400).json({ message: "You cannot report your own post" });
+        }
+
+        await db.query(
+            "INSERT IGNORE INTO post_report (post_id, student_id, reason) VALUES (?, ?, ?)",
+            [postId, me, reason]
+        );
+
+        // Recount instead of incrementing so the counter can never drift (and a repeat report adds nothing).
+        await db.query(
+            "UPDATE post SET report = (SELECT COUNT(*) FROM post_report WHERE post_id = ?) WHERE post_id = ?",
+            [postId, postId]
+        );
+
+        return res.json({ reported: true, message: "Thanks. Our team will review this post" });
+    } catch (err) {
+        console.log("Report post error:", err);
         return res.status(500).json({ message: "Something went wrong on the server" });
     }
 });
