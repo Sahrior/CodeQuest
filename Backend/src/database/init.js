@@ -59,6 +59,8 @@ const tables = {
             password_hash VARCHAR(255) NOT NULL,
             verification_doc_url VARCHAR(500) NULL,
             is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+            verification_status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+            rejection_reason VARCHAR(500) NULL,
             verified_by INT UNSIGNED NULL,
             verified_at DATETIME NULL,
             profile_pic_url VARCHAR(500) NULL,
@@ -372,6 +374,7 @@ const tables = {
             status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
             verified_by INT UNSIGNED NULL,
             verified_at DATETIME NULL,
+            report INT UNSIGNED NOT NULL DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
             FOREIGN KEY (student_id)
@@ -382,7 +385,27 @@ const tables = {
                 REFERENCES admin(admin_id)
                 ON DELETE SET NULL,
 
-            INDEX idx_post_status (status, created_at)
+            INDEX idx_post_status (status, created_at),
+            INDEX idx_post_report (report)
+        )
+    `,
+
+    post_report: `
+        CREATE TABLE IF NOT EXISTS post_report (
+            post_id INT UNSIGNED NOT NULL,
+            student_id INT UNSIGNED NOT NULL,
+            reason VARCHAR(50) NOT NULL DEFAULT 'other',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            PRIMARY KEY (post_id, student_id),
+
+            FOREIGN KEY (post_id)
+                REFERENCES post(post_id)
+                ON DELETE CASCADE,
+
+            FOREIGN KEY (student_id)
+                REFERENCES student(student_id)
+                ON DELETE CASCADE
         )
     `,
 
