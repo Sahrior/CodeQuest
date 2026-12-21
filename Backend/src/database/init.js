@@ -143,6 +143,7 @@ const tables = {
             input_data MEDIUMTEXT NOT NULL,
             expected_output MEDIUMTEXT NOT NULL,
             is_sample BOOLEAN NOT NULL DEFAULT FALSE,
+            explanation TEXT NULL,
 
             FOREIGN KEY (problem_id)
                 REFERENCES problem(problem_id)
@@ -173,6 +174,7 @@ const tables = {
             start_time DATETIME NOT NULL,
             end_time DATETIME NOT NULL,
             is_rated BOOLEAN NOT NULL DEFAULT TRUE,
+            status ENUM('draft', 'published') NOT NULL DEFAULT 'published',
             created_by_admin INT UNSIGNED NULL,
             created_by_company INT UNSIGNED NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -185,7 +187,9 @@ const tables = {
                 REFERENCES company(company_id)
                 ON DELETE SET NULL,
 
-            CHECK (end_time > start_time)
+            CHECK (end_time > start_time),
+
+            INDEX idx_contest_time (status, start_time, end_time)
         )
     `,
 
@@ -194,6 +198,7 @@ const tables = {
             contest_id INT UNSIGNED NOT NULL,
             problem_id INT UNSIGNED NOT NULL,
             points INT NOT NULL DEFAULT 100,
+            problem_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
 
             PRIMARY KEY (contest_id, problem_id),
 
@@ -283,9 +288,13 @@ const tables = {
             contest_id INT UNSIGNED NULL,
             language VARCHAR(20) NOT NULL,
             code MEDIUMTEXT NOT NULL,
-            verdict ENUM('pending', 'accepted', 'wrong_answer', 'time_limit', 'memory_limit', 'runtime_error', 'compile_error') NOT NULL DEFAULT 'pending',
+            verdict ENUM('pending', 'accepted', 'wrong_answer', 'time_limit', 'memory_limit', 'runtime_error', 'compile_error', 'internal_error') NOT NULL DEFAULT 'pending',
             runtime_ms INT NULL,
             memory_kb INT NULL,
+            failed_test INT UNSIGNED NULL,
+            passed_tests INT UNSIGNED NOT NULL DEFAULT 0,
+            total_tests INT UNSIGNED NOT NULL DEFAULT 0,
+            judge_message TEXT NULL,
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
             FOREIGN KEY (problem_id)
