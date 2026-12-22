@@ -6,6 +6,7 @@ const cors = require("cors");
 require("./config/db");
 
 const initSocket = require("./socket");
+const { resumePending } = require("./utils/judging");
 
 const app = express();
 const server = http.createServer(app);
@@ -14,7 +15,8 @@ const io = initSocket(server);
 app.set("io", io);
 
 app.use(cors({ origin: "http://localhost:5173" }));
-app.use(express.json());
+// test cases and statements can be large
+app.use(express.json({ limit: "10mb" }));
 
 app.use(
     "/uploads",
@@ -35,6 +37,10 @@ const studentProfileRoutes = require("./routes/studentProfile");
 app.use("/api/student", studentRoutes);
 app.use("/api/student", studentProfileRoutes);
 
+// student contests, practice problems and submissions (judged by Judge0)
+const studentContestRoutes = require("./routes/studentContests");
+app.use("/api/student", studentContestRoutes);
+
 // message routes
 
 const messageRoutes = require("./routes/messages");
@@ -53,6 +59,10 @@ app.use("/api/company", companyRoutes);
 const adminRoutes = require("./routes/admin");
 app.use("/api/admin", adminRoutes);
 
+// admin contest / problem / test case management
+const adminContestRoutes = require("./routes/adminContests");
+app.use("/api/admin", adminContestRoutes);
+
 app.get("/", (req, res) => {
     res.json({ message: "CodeQuest API is running" });
 });
@@ -61,4 +71,5 @@ const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    resumePending(); // re-judge anything that was still pending when the server stopped
 });
