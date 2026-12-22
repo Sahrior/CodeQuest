@@ -6,8 +6,8 @@ import { closeSocket } from "../../socketclient";
 
 const NAV_ITEMS = [
   { label: "Play and Learn", path: "/student/games" },
-  { label: "Practice" },
-  { label: "Compete" },
+  { label: "Practice", path: "/student/practice" },
+  { label: "Compete", path: "/student/compete" },
   { label: "Apply" },
   { label: "Interview" },
   { label: "Posts", path: "/student/posts" },
