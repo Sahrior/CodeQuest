@@ -10,11 +10,16 @@ import Messages from "./Student/Student_Pages/Messages";
 import Post from "./Student/Student_Pages/Post";
 import Games from "./Student/Student_Pages/Games";
 import Game1 from "./Student/Student_Pages/Game1";
+import Compete from "./Student/Student_Pages/Compete";
+import ContestDetail from "./Student/Student_Pages/ContestDetail";
+import Practice from "./Student/Student_Pages/Practice";
+import ProblemPage from "./Student/Student_Pages/ProblemPage";
 import CompanyHome from "./Company/Company_Pages/CompanyHome";
 import AdminHome from "./Admin/Admin_Pages/AdminHome";
 import AdminCompanies from "./Admin/Admin_Pages/AdminCompanies";
 import AdminPosts from "./Admin/Admin_Pages/AdminPosts";
 import AdminContests from "./Admin/Admin_Pages/AdminContests";
+import AdminContestForm from "./Admin/Admin_Pages/AdminContestForm";
 import AdminInterviews from "./Admin/Admin_Pages/AdminInterviews";
 import Game2 from "./Student/Student_Pages/Game2";
 import Game3 from "./Student/Student_Pages/Game3";
@@ -75,6 +80,46 @@ export default function App() {
         element={
           <ProtectedRoute role="Student">
             <Post />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/compete"
+        element={
+          <ProtectedRoute role="Student">
+            <Compete />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/compete/:contestId"
+        element={
+          <ProtectedRoute role="Student">
+            <ContestDetail />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/compete/:contestId/problem/:problemId"
+        element={
+          <ProtectedRoute role="Student">
+            <ProblemPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/practice"
+        element={
+          <ProtectedRoute role="Student">
+            <Practice />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/problems/:problemId"
+        element={
+          <ProtectedRoute role="Student">
+            <ProblemPage />
           </ProtectedRoute>
         }
       />
@@ -176,6 +221,22 @@ export default function App() {
         element={
           <ProtectedRoute role="Admin">
             <AdminContests />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contests/new"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminContestForm />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contests/:id/edit"
+        element={
+          <ProtectedRoute role="Admin">
+            <AdminContestForm />
           </ProtectedRoute>
         }
       />
