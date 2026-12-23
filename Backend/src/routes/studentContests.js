@@ -1,7 +1,7 @@
 const express = require("express");
 const db = require("../config/db").promise();
 const requireAuth = require("../middleware/authMiddleware");
-const { LANGUAGES } = require("../utils/judge0");
+const { getLanguages } = require("../utils/engine");
 const { judgeSubmission } = require("../utils/judging");
 
 const router = express.Router();
@@ -426,7 +426,7 @@ router.get("/problems/:id", async (req, res) => {
                     explanation: s.explanation,
                 })),
             },
-            languages: Object.entries(LANGUAGES).map(([key, lang]) => ({ key, label: lang.label })),
+            languages: Object.entries(getLanguages()).map(([key, lang]) => ({ key, label: lang.label })),
         });
     } catch (err) {
         serverError(res, "Student problem error", err);
@@ -443,7 +443,7 @@ router.post("/submissions", async (req, res) => {
     const code = typeof req.body.code === "string" ? req.body.code : "";
 
     if (!problemId) return res.status(400).json({ message: "Invalid problem id" });
-    if (!LANGUAGES[language]) return res.status(400).json({ message: "Unsupported language" });
+    if (!getLanguages()[language]) return res.status(400).json({ message: "Unsupported language" });
     if (!code.trim()) return res.status(400).json({ message: "Write some code before submitting" });
     if (code.length > MAX_CODE_CHARS) return res.status(400).json({ message: "Your code is too long (max 64 KB)" });
 
