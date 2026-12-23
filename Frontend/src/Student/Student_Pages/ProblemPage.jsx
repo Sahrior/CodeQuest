@@ -17,7 +17,7 @@ import {
 
 // Starter code per language. Keys match the backend (utils/judge0.js).
 const TEMPLATES = {
-  cpp: "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    return 0;\n}\n",
+  cpp: "#include <iostream>\nusing namespace std;\n\nint main() {\n\n    return 0;\n}\n",
   c: "#include <stdio.h>\n\nint main(void) {\n\n    return 0;\n}\n",
   python: "import sys\ninput = sys.stdin.readline\n\ndef main():\n    pass\n\nmain()\n",
   java: "import java.util.*;\nimport java.io.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n\n    }\n}\n",
@@ -95,7 +95,17 @@ function ProblemView({ problemId, contestId }) {
 
   useEffect(() => {
     studentRequest(navigate, `/problems/${problemId}${contestQuery}`)
-      .then(setInfo)
+      .then((d) => {
+        setInfo(d);
+
+        // the server decides which languages exist: if the saved one is not offered, use the first
+        const keys = d.languages.map((l) => l.key);
+        const saved = localStorage.getItem("cq-language") || "cpp";
+        if (!keys.includes(saved)) {
+          setLanguage(keys[0]);
+          setCode(savedCode(problemId, keys[0]));
+        }
+      })
       .catch((err) => setError(err.message));
     loadHistory();
     return () => clearTimeout(pollRef.current);
