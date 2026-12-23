@@ -91,7 +91,16 @@ For a failed **sample** test, the student sees the input, the expected output an
 
 If the server restarts while submissions are waiting, it judges them again when it comes back.
 
-Supported languages are C++, C, Python, Java (the class must be named `Main`) and JavaScript.
+### Judging engines
+
+The engine is chosen with `JUDGE_ENGINE` in `Backend/.env`.
+
+| Engine | Languages | Use it for |
+|---|---|---|
+| `judge0` | C++, C, Python, Java (class must be named `Main`), JavaScript | The real website. Needs Judge0 running |
+| `local` | Basic C++ only | Demos and presentations. Needs nothing installed |
+
+The `local` engine runs the same small C++ interpreter as the game part. It understands `int`, `long`, `double`, `float`, `bool` and `string`, `cin` and `cout`, `if`/`else`, `for`, `while`, `break`, `continue`, and `min`, `max` and `abs`. It has no functions, vectors, arrays or `char`. It also is not a sandbox, so never use it for untrusted users on a public site. Keep test inputs small, because a program that runs more than about 3 million steps counts as "time limit exceeded".
 
 ## Scoring and standings
 

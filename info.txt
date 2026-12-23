@@ -1,0 +1,5 @@
+npm run seed-admin -- "Your Name" YOUR-LOGIN-KEY yourpassword
+
+Admin 1 => name : sahrior
+        => login key : meow 
+        => pass : admin2
