@@ -1,5 +1,5 @@
 const db = require("../config/db").promise();
-const { LANGUAGES, runBatch, sameOutput } = require("./judge0");
+const { getLanguages, runBatch, sameOutput } = require("./engine");
 
 const query = (sql, params = []) => db.query(sql, params).then(([rows]) => rows);
 const clip = (text, max) => {
@@ -66,7 +66,7 @@ async function judge(submissionId) {
     );
     if (!sub) return;
 
-    const language = LANGUAGES[sub.language];
+    const language = getLanguages()[sub.language];
     if (!language) throw new Error(`Unsupported language: ${sub.language}`);
 
     // Samples first, like Codeforces (test 1, 2 are the examples).
