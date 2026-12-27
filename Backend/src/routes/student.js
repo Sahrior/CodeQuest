@@ -175,11 +175,15 @@ router.get("/home", requireAuth("Student"), async (req, res) => {
                         CASE WHEN c.start_time <= NOW() THEN 'live' ELSE 'upcoming' END AS status
                  FROM contest c
                  WHERE c.end_time > NOW()
+                   AND c.status = 'published'
                    AND (c.is_job_contest = FALSE
                         OR c.contest_id IN (SELECT j.contest_id
                                             FROM job j
-                                            JOIN job_application ja ON ja.job_id = j.job_id
-                                            WHERE ja.student_id = ? AND j.contest_id IS NOT NULL))
+                                            JOIN company co ON co.company_id = j.company_id
+                                            LEFT JOIN job_application ja ON ja.job_id = j.job_id AND ja.student_id = ?
+                                            WHERE j.contest_id IS NOT NULL
+                                              AND (ja.application_id IS NOT NULL
+                                                   OR (j.status <> 'draft' AND co.is_verified = TRUE))))
                  ORDER BY c.start_time ASC
                  LIMIT 5`,
                 [studentId, studentId]
@@ -466,8 +470,9 @@ router.get("/profile/:id", requireAuth(), async (req, res) => {
                  FROM contest_participant cp
                  JOIN contest c ON c.contest_id = cp.contest_id
                  WHERE cp.student_id = ? AND c.end_time <= NOW()
+                   AND (c.is_job_contest = FALSE OR ?) -- job applications are private to the student
                  ORDER BY c.end_time ASC`,
-                [targetId]
+                [targetId, isSelf]
             ),
             query(
                 `SELECT p.problem_tag
