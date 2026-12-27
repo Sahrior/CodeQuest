@@ -37,6 +37,7 @@ const studentRoutes = require("./routes/student");
 const studentProfileRoutes = require("./routes/studentProfile");
 app.use("/api/student", studentRoutes);
 app.use("/api/student", studentProfileRoutes);
+app.use("/api/student", require("./routes/skillTest"));
 
 // student contests, practice problems and submissions (judged by Judge0)
 const studentContestRoutes = require("./routes/studentContests");

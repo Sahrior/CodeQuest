@@ -169,7 +169,7 @@ function PrefixInput({ prefix, value, onChange, placeholder, error }) {
   );
 }
 
-function TagInput({ label, hint, value, onChange, suggestions, error }) {
+function TagInput({ label, hint, value, onChange, suggestions, error, onTest }) {
   const [draft, setDraft] = useState("");
 
   const add = (raw) => {
@@ -178,7 +178,8 @@ function TagInput({ label, hint, value, onChange, suggestions, error }) {
 
     const exists = value.some((item) => item.toLowerCase() === text.toLowerCase());
     if (!exists && value.length < 20 && text.length <= 40) {
-      onChange([...value, text]);
+      if (onTest) onTest(text);
+      else onChange([...value, text]);
     }
     setDraft("");
   };
@@ -225,7 +226,7 @@ function TagInput({ label, hint, value, onChange, suggestions, error }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
-          onBlur={() => add(draft)}
+          onBlur={() => !onTest && add(draft)}
           placeholder={value.length === 0 ? "Type and press Enter" : "Add more"}
           className="min-w-[120px] flex-1 border-0 bg-transparent px-1 py-1 text-sm text-stone-900 outline-none placeholder:text-stone-400"
         />
@@ -356,6 +357,14 @@ const Edit_profile = () => {
       delete next[key];
       return next;
     });
+  };
+
+  const startTest = (category) => (topic) => {
+    if (dirty) {
+      setNotice({ type: "error", text: "Save or discard your changes before taking a test" });
+      return;
+    }
+    navigate(`/student/skill-test?category=${category}&topic=${encodeURIComponent(topic)}`);
   };
 
   const text = (key) => ({
@@ -727,7 +736,7 @@ const Edit_profile = () => {
               <Card
                 id="skills"
                 title="Skills and stack"
-                subtitle="Press Enter or comma to add an item. Click a suggestion to add it quickly."
+                subtitle="Press Enter or comma to add an item. Adding a tech stack item, language or algorithm starts a short test; score 70% to add it."
               >
                 <div className="flex flex-col gap-5">
                   <TagInput
@@ -736,6 +745,7 @@ const Edit_profile = () => {
                     value={form.tech_stack}
                     onChange={(list) => setField("tech_stack", list)}
                     suggestions={SUGGESTIONS.tech_stack}
+                    onTest={startTest("tech_stack")}
                     error={fieldErrors.tech_stack}
                   />
                   <TagInput
@@ -751,6 +761,7 @@ const Edit_profile = () => {
                     value={form.preferred_languages}
                     onChange={(list) => setField("preferred_languages", list)}
                     suggestions={SUGGESTIONS.preferred_languages}
+                    onTest={startTest("preferred_languages")}
                     error={fieldErrors.preferred_languages}
                   />
                   <TagInput
@@ -759,6 +770,7 @@ const Edit_profile = () => {
                     value={form.algorithms}
                     onChange={(list) => setField("algorithms", list)}
                     suggestions={SUGGESTIONS.algorithms}
+                    onTest={startTest("algorithms")}
                     error={fieldErrors.algorithms}
                   />
                 </div>

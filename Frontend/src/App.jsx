@@ -6,6 +6,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import StudentHome from "./Student/Student_Pages/StudentHome";
 import StudentProfile from "./Student/Student_Pages/StudentProfile";
 import Edit_profile from "./Student/Student_Pages/Edit_profile";
+import SkillTest from "./Student/Student_Pages/SkillTest";
 import Messages from "./Student/Student_Pages/Messages";
 import Post from "./Student/Student_Pages/Post";
 import Games from "./Student/Student_Pages/Games";
@@ -53,6 +54,14 @@ export default function App() {
         element={
           <ProtectedRoute role="Student">
             <StudentProfile />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/skill-test"
+        element={
+          <ProtectedRoute role="Student">
+            <SkillTest />
           </ProtectedRoute>
         }
       />
