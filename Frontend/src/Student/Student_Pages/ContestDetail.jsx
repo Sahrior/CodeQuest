@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import StudentNav from "../Student_Components/StudentNav";
 import { Avatar, Card, Chips, Empty } from "../Student_Components/shared";
 import {
+  HiringBadge,
   StateBadge,
   VerdictBadge,
   btnGhost,
@@ -94,6 +95,7 @@ export default function ContestDetail() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="m-0 text-2xl font-bold">{contest.contest_name}</h1>
                     <StateBadge state={contest.state} />
+                    {Boolean(contest.is_job_contest) && <HiringBadge company={contest.company_name} />}
                   </div>
                   <p className="m-0 mt-1 text-sm text-stone-500">
                     {formatDateTime(contest.start_time)} • {formatDuration(contest.duration_min)} •{" "}
@@ -114,7 +116,15 @@ export default function ContestDetail() {
                       <div className="text-2xl font-bold tabular-nums text-emerald-700">{formatCountdown(endMs - now)}</div>
                     </>
                   )}
-                  {contest.state !== "ended" && !data.registered && (
+                  {contest.state !== "ended" && !data.registered && Boolean(contest.is_job_contest) &&
+                    (contest.applications_open ? (
+                      <Link to={`/student/jobs/${contest.job_id}`} className={`${btnSolid} mt-2`}>
+                        Register
+                      </Link>
+                    ) : (
+                      <div className="mt-2 text-sm text-stone-500">Applications closed</div>
+                    ))}
+                  {contest.state !== "ended" && !data.registered && !contest.is_job_contest && (
                     <button type="button" className={`${btnSolid} mt-2`} onClick={register}>
                       Register
                     </button>
@@ -126,7 +136,7 @@ export default function ContestDetail() {
 
             {contest.state === "upcoming" && (
               <Card>
-                <Empty>The problems are shown when the contest starts. {data.registered ? "You are registered, see you then!" : "Register to take part."}</Empty>
+                <Empty>The problems are shown when the contest starts. {data.registered ? "You are registered, see you then!" : contest.is_job_contest ? "Apply to the job to take part." : "Register to take part."}</Empty>
               </Card>
             )}
 
@@ -199,6 +209,8 @@ export default function ContestDetail() {
                   <Card>
                     {!standings ? (
                       <Empty>Loading standings...</Empty>
+                    ) : standings.restricted ? (
+                      <Empty>Standings of a hiring contest are visible to its applicants only.</Empty>
                     ) : standings.standings.length === 0 ? (
                       <Empty>No participants yet.</Empty>
                     ) : (
