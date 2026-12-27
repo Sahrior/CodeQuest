@@ -19,7 +19,16 @@ const DOCUMENT_TYPES = {
     "image/png": ".png",
 };
 
+// accepted for job applications
+const CV_TYPES = {
+    "application/pdf": ".pdf",
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+};
+
 const SIGNATURES = {
+    ".doc": [0xd0, 0xcf, 0x11, 0xe0],
+    ".docx": [0x50, 0x4b, 0x03, 0x04],
     ".png": [0x89, 0x50, 0x4e, 0x47],
     ".jpg": [0xff, 0xd8, 0xff],
     ".pdf": [0x25, 0x50, 0x44, 0x46],
@@ -34,6 +43,9 @@ const hasValidSignature = (filePath, extension) => {
     if (extension === ".webp") {
         return buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
     }
+
+    // a .docx is a zip, so also make sure it holds a Word document
+    if (extension === ".docx" && !fs.readFileSync(filePath).includes("word/")) return false;
 
     const signature = SIGNATURES[extension];
     return Boolean(signature) && signature.every((byte, index) => buffer[index] === byte);
@@ -110,6 +122,7 @@ module.exports = {
     PRIVATE_ROOT,
     IMAGE_TYPES,
     DOCUMENT_TYPES,
+    CV_TYPES,
     hasValidSignature,
     makeUploader,
     runUpload,
