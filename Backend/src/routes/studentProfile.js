@@ -308,6 +308,16 @@ router.put("/me/profile", requireAuth("Student"), async (req, res) => {
     }
 
     try {
+        // these lists can only be added to by passing a test; saving can only remove items
+        const [current] = await query(
+            "SELECT tech_stack, preferred_languages, algorithms FROM student WHERE student_id = ?",
+            [req.user.id]
+        );
+        for (const key of ["tech_stack", "preferred_languages", "algorithms"]) {
+            const owned = new Set(parseList(current?.[key]).map((item) => item.toLowerCase()));
+            values[key] = values[key].filter((item) => owned.has(item.toLowerCase()));
+        }
+
         await db.query(
             `UPDATE student SET
                 name = ?, headline = ?, bio = ?, phone = ?, country = ?, city = ?,
