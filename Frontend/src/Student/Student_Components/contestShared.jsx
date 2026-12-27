@@ -10,9 +10,10 @@ export async function studentRequest(navigate, path, { method = "GET", body } = 
       method,
       headers: {
         Authorization: `Bearer ${localStorage.getItem("token")}`,
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        // a file upload (FormData) sets its own content type
+        ...(body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new Error("Cannot reach the server. Is the backend running?");
@@ -67,6 +68,22 @@ export function StateBadge({ state }) {
       className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${STATE_STYLES[state] || STATE_STYLES.ended}`}
     >
       {state === "live" ? "● Live" : state}
+    </span>
+  );
+}
+
+export const JOB_TYPE_LABELS = {
+  full_time: "Full-time",
+  part_time: "Part-time",
+  internship: "Internship",
+  contract: "Contract",
+};
+
+// marks a contest that belongs to a job post
+export function HiringBadge({ company }) {
+  return (
+    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+      Hiring{company ? ` · ${company}` : ""}
     </span>
   );
 }
