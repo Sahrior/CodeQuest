@@ -15,6 +15,7 @@ const {
     deleteStoredFile,
 } = require("../utils/uploadHelpers");
 const { PROFILE_SELECT, formatProfile, completenessOf, validateProfile } = require("../utils/companyProfile");
+const { CV_VISIBLE } = require("../utils/shortlist");
 
 const router = express.Router();
 
@@ -101,7 +102,7 @@ router.get("/home", requireAuth("Company"), async (req, res) => {
                 `(SELECT 'job' AS type, j.job_name AS title, NULL AS person, NULL AS status, j.created_at AS happened_at
                   FROM job j WHERE j.company_id = ?)
                  UNION ALL
-                 (SELECT 'applicant', j.job_name, s.name, ja.status, ja.applied_at
+                 (SELECT 'applicant', j.job_name, IF(${CV_VISIBLE}, s.name, 'A student'), ja.status, ja.applied_at
                   FROM job_application ja
                   JOIN job j ON j.job_id = ja.job_id
                   JOIN student s ON s.student_id = ja.student_id
