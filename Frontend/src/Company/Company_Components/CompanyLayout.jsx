@@ -20,6 +20,11 @@ const NAV_ITEMS = [
     icon: "M4 4h16v16H4zM12 8v8M8 12h8",
   },
   {
+    label: "Contests",
+    to: "/company/contests",
+    icon: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
+  },
+  {
     label: "Manage Jobs",
     to: "/company/jobs",
     icon: "M3 7h18v13H3zM8 7V4h8v3",
