@@ -239,12 +239,14 @@ const tables = {
             company_id INT UNSIGNED NOT NULL,
             job_name VARCHAR(200) NOT NULL,
             description TEXT,
+            requirements TEXT NULL,
             location VARCHAR(150),
             job_type ENUM('full_time', 'part_time', 'internship', 'contract') DEFAULT 'full_time',
             salary_range VARCHAR(100),
             contest_id INT UNSIGNED NULL,
             shortlist_count INT UNSIGNED NULL,
             application_deadline DATETIME NULL,
+            shortlisted_at DATETIME NULL,
             status ENUM('open', 'closed', 'draft') NOT NULL DEFAULT 'open',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
@@ -254,7 +256,9 @@ const tables = {
 
             FOREIGN KEY (contest_id)
                 REFERENCES contest(contest_id)
-                ON DELETE SET NULL
+                ON DELETE SET NULL,
+
+            UNIQUE KEY uq_job_contest (contest_id)
         )
     `,
 
@@ -264,6 +268,9 @@ const tables = {
             job_id INT UNSIGNED NOT NULL,
             student_id INT UNSIGNED NOT NULL,
             cv_url VARCHAR(500),
+            cv_name VARCHAR(255) NULL,
+            cover_note TEXT NULL,
+            contest_score INT NULL,
             status ENUM('applied', 'contest_pending', 'contest_completed', 'shortlisted', 'rejected', 'selected') NOT NULL DEFAULT 'applied',
             contest_rank INT NULL,
             applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
