@@ -7,6 +7,7 @@ require("./config/db");
 
 const initSocket = require("./socket");
 const { resumePending } = require("./utils/judging");
+const { startShortlisting } = require("./utils/shortlist");
 
 const app = express();
 const server = http.createServer(app);
@@ -41,6 +42,9 @@ app.use("/api/student", studentProfileRoutes);
 const studentContestRoutes = require("./routes/studentContests");
 app.use("/api/student", studentContestRoutes);
 
+// job posts, applications and company contests
+app.use("/api/student", require("./routes/studentJobs"));
+
 // message routes
 
 const messageRoutes = require("./routes/messages");
@@ -54,6 +58,8 @@ app.use("/api/posts", postRoutes);
 // company routes
 const companyRoutes = require("./routes/company");
 app.use("/api/company", companyRoutes);
+app.use("/api/company", require("./routes/companyJobs"));
+app.use("/api/company", require("./routes/companyContests"));
 
 // admin routes
 const adminRoutes = require("./routes/admin");
@@ -72,4 +78,5 @@ const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     resumePending(); // re-judge anything that was still pending when the server stopped
+    startShortlisting(); // rank applicants once a job contest is over
 });
