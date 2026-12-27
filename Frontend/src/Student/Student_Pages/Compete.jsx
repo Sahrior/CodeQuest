@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import StudentNav from "../Student_Components/StudentNav";
 import { Card, Empty } from "../Student_Components/shared";
 import {
+  HiringBadge,
   StateBadge,
   btnGhost,
   btnSolid,
@@ -25,6 +26,7 @@ function ContestRow({ contest, now, onRegister, busy }) {
             {contest.contest_name}
           </Link>
           <StateBadge state={contest.state} />
+          {Boolean(contest.is_job_contest) && <HiringBadge company={contest.company_name} />}
           {!contest.is_rated && <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-500">Unrated</span>}
         </div>
         <div className="mt-1 text-xs text-stone-500">
@@ -42,7 +44,17 @@ function ContestRow({ contest, now, onRegister, busy }) {
           <span className="text-sm font-semibold tabular-nums text-emerald-700">{formatCountdown(endMs - now)} left</span>
         )}
 
-        {contest.state !== "ended" && !contest.registered && (
+        {contest.state !== "ended" && !contest.registered && Boolean(contest.is_job_contest) && (
+          // hiring contests are joined by applying to the job, so this leads to the job page
+          contest.applications_open ? (
+            <Link to={`/student/jobs/${contest.job_id}`} className={btnSolid}>
+              Register
+            </Link>
+          ) : (
+            <span className="text-sm text-stone-500">Applications closed</span>
+          )
+        )}
+        {contest.state !== "ended" && !contest.registered && !contest.is_job_contest && (
           <button type="button" className={btnSolid} disabled={busy} onClick={() => onRegister(contest.contest_id)}>
             Register
           </button>
