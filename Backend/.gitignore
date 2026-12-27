@@ -1,2 +1,4 @@
 node_modules
 .env
+# uploaded CVs are private data
+private-uploads/job-cvs/

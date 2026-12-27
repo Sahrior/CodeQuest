@@ -26,6 +26,11 @@ import Game3 from "./Student/Student_Pages/Game3";
 import CompanyProfile from "./Company/Company_Pages/CompanyProfile";
 import CreateJob from "./Company/Company_Pages/CreateJob";
 import ManageJobs from "./Company/Company_Pages/ManageJobs";
+import JobApplicants from "./Company/Company_Pages/JobApplicants";
+import CompanyContests from "./Company/Company_Pages/CompanyContests";
+import CompanyContestForm from "./Company/Company_Pages/CompanyContestForm";
+import Apply from "./Student/Student_Pages/Apply";
+import JobDetail from "./Student/Student_Pages/JobDetail";
 
 
 export default function App() {
@@ -245,6 +250,62 @@ export default function App() {
         element={
           <ProtectedRoute role="Admin">
             <AdminInterviews />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/jobs"
+        element={
+          <ProtectedRoute role="Student">
+            <Apply />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/jobs/:jobId"
+        element={
+          <ProtectedRoute role="Student">
+            <JobDetail />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/jobs/:id"
+        element={
+          <ProtectedRoute role="Company">
+            <JobApplicants />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/jobs/:id/edit"
+        element={
+          <ProtectedRoute role="Company">
+            <CreateJob />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/contests"
+        element={
+          <ProtectedRoute role="Company">
+            <CompanyContests />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/contests/new"
+        element={
+          <ProtectedRoute role="Company">
+            <CompanyContestForm />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/contests/:id/edit"
+        element={
+          <ProtectedRoute role="Company">
+            <CompanyContestForm />
           </ProtectedRoute>
         }
       />

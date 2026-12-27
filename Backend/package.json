@@ -8,7 +8,8 @@
     "dev": "nodemon src/server.js",
     "seed-admin": "node src/database/seedAdmin.js",
     "migrate-admin": "node src/database/migrateAdmin.js",
-    "migrate-contests": "node src/database/migrateContests.js"
+    "migrate-contests": "node src/database/migrateContests.js",
+    "migrate-jobs": "node src/database/migrateJobs.js"
   },
   "keywords": [],
   "author": "",

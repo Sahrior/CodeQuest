@@ -99,7 +99,13 @@ function FileTextarea({ value, onChange, placeholder, onError, rows = 6 }) {
   );
 }
 
-export default function AdminContestForm() {
+// Companies reuse this editor: they pass their own layout, API helper and list page.
+export default function AdminContestForm({
+  Layout = AdminLayout,
+  request = adminRequest,
+  listPath = "/admin/contests",
+  forCompany = false,
+}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
@@ -118,7 +124,7 @@ export default function AdminContestForm() {
   useEffect(() => {
     if (!editing) return;
 
-    adminRequest(navigate, `/contests/${id}`)
+    request(navigate, `/contests/${id}`)
       .then((data) => {
         if (!data.contest.editable) {
           setLoadError("This contest is live or finished, so it can no longer be edited.");
@@ -139,7 +145,7 @@ export default function AdminContestForm() {
       })
       .catch((err) => setLoadError(err.message))
       .finally(() => setLoading(false));
-  }, [editing, id, navigate]);
+  }, [editing, id, navigate, request]);
 
   const problem = problems[active] || problems[0];
   const setContestField = (field, value) => setContest((c) => ({ ...c, [field]: value }));
@@ -186,7 +192,7 @@ export default function AdminContestForm() {
     try {
       const start = new Date(contest.start_local);
 
-      await adminRequest(navigate, editing ? `/contests/${id}` : "/contests", {
+      await request(navigate, editing ? `/contests/${id}` : "/contests", {
         method: editing ? "PUT" : "POST",
         body: {
           publish,
@@ -212,7 +218,7 @@ export default function AdminContestForm() {
         },
       });
 
-      navigate("/admin/contests");
+      navigate(listPath);
     } catch (err) {
       setNotice({ type: "error", text: err.message });
     } finally {
@@ -222,25 +228,25 @@ export default function AdminContestForm() {
 
   if (loading || loadError) {
     return (
-      <AdminLayout title="Create Contest">
+      <Layout title="Create Contest">
         <p className={`text-sm ${loadError ? "text-red-600" : "text-slate-500"}`}>{loadError || "Loading contest..."}</p>
         {loadError && (
-          <Link to="/admin/contests" className={`${btnOutline} mt-3 no-underline`}>
+          <Link to={listPath} className={`${btnOutline} mt-3 no-underline`}>
             ← Back
           </Link>
         )}
-      </AdminLayout>
+      </Layout>
     );
   }
 
   const onFileError = (text) => setNotice({ type: "error", text });
 
   return (
-    <AdminLayout title={editing ? "Edit Contest" : "Create Contest"}>
+    <Layout title={editing ? "Edit Contest" : "Create Contest"}>
       <Toast notice={notice} />
 
       <div className="mb-4">
-        <Link to="/admin/contests" className={`${btnOutline} no-underline`}>
+        <Link to={listPath} className={`${btnOutline} no-underline`}>
           ← Back
         </Link>
       </div>
@@ -250,7 +256,7 @@ export default function AdminContestForm() {
         <section className={`${cardCls} p-5`}>
           <div className="mb-3 flex items-center gap-2">
             <h2 className="m-0 text-sm font-bold text-slate-900">Contest Information</h2>
-            <span className="text-[11px] text-slate-400">Visible to all students once published</span>
+            <span className="text-[11px] text-slate-400">{forCompany ? "Students join by applying to the job you attach it to. Problems open in Practice after it ends" : "Visible to all students once published"}</span>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
@@ -264,10 +270,12 @@ export default function AdminContestForm() {
               <Field label="Duration (min)">
                 <input type="number" min={5} max={10080} className={inputCls} value={contest.duration_min} onChange={(e) => setContestField("duration_min", e.target.value)} />
               </Field>
-              <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-3">
-                <input type="checkbox" checked={contest.is_rated} onChange={(e) => setContestField("is_rated", e.target.checked)} className="h-4 w-4 accent-orange-500" />
-                Rated contest (affects students' contest rating)
-              </label>
+              {!forCompany && (
+                <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-3">
+                  <input type="checkbox" checked={contest.is_rated} onChange={(e) => setContestField("is_rated", e.target.checked)} className="h-4 w-4 accent-orange-500" />
+                  Rated contest (affects students' contest rating)
+                </label>
+              )}
             </div>
 
             <div className="flex gap-2 lg:w-44 lg:flex-col">
@@ -447,6 +455,6 @@ export default function AdminContestForm() {
           </div>
         </section>
       </div>
-    </AdminLayout>
+    </Layout>
   );
 }
