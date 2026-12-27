@@ -40,7 +40,7 @@ import { API_URL } from "../../api";
 const ROUTES = {
   practice: "/student/practice",
   compete: "/student/compete",
-  apply: "/student/apply",
+  apply: "/student/jobs",
   interview: "/student/interview",
   editProfile: "/student/edit-profile",
   profile: (id) => `/student/profile/${id}`,
@@ -643,7 +643,12 @@ const StudentHome = () => {
                     <div key={job.job_id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                       <Avatar name={job.company_name} src={job.logo_url} size={40} />
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold">{job.job_name}</div>
+                        <Link
+                          to={`${ROUTES.apply}/${job.job_id}`}
+                          className="text-sm font-semibold text-stone-900 no-underline hover:text-orange-600"
+                        >
+                          {job.job_name}
+                        </Link>
                         <div className="mt-0.5 text-xs text-stone-500">
                           {job.company_name}
                           {job.location ? ` · ${job.location}` : ""}
