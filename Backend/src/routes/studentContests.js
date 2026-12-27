@@ -44,10 +44,20 @@ const likePattern = (value) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 // upcoming | live | ended (drafts are never visible to students)
 const STATE_SQL = `CASE WHEN NOW() < c.start_time THEN 'upcoming' WHEN NOW() < c.end_time THEN 'live' ELSE 'ended' END`;
 
-// published, and job contests only for students who applied to that job
+// published, and job contests only once their job is public (or the student already applied)
 const VISIBLE_CONTEST = `c.status = 'published' AND (c.is_job_contest = FALSE OR c.contest_id IN (
-    SELECT j.contest_id FROM job j JOIN job_application ja ON ja.job_id = j.job_id
-    WHERE ja.student_id = ? AND j.contest_id IS NOT NULL))`;
+    SELECT j.contest_id FROM job j
+    JOIN company co ON co.company_id = j.company_id
+    LEFT JOIN job_application ja ON ja.job_id = j.job_id AND ja.student_id = ?
+    WHERE j.contest_id IS NOT NULL
+      AND (ja.application_id IS NOT NULL OR (j.status <> 'draft' AND co.is_verified = TRUE))))`;
+
+// which job (if any) a contest belongs to; one contest belongs to at most one job
+const JOB_JOIN = `LEFT JOIN job jb ON jb.contest_id = c.contest_id
+             LEFT JOIN company jc ON jc.company_id = jb.company_id`;
+const JOB_FIELDS = `jb.job_id, jc.company_name,
+                    (jb.status = 'open' AND jc.is_verified = TRUE AND NOW() < c.end_time
+                     AND (jb.application_deadline IS NULL OR jb.application_deadline > NOW())) AS applications_open`;
 
 // A problem is open for practice once every contest it belongs to has ended.
 const PRACTICE_OK = `NOT EXISTS (
@@ -57,8 +67,10 @@ const PRACTICE_OK = `NOT EXISTS (
 async function getContest(studentId, contestId) {
     const [row] = await query(
         `SELECT c.contest_id, c.contest_name, c.start_time, c.end_time, c.is_rated, c.is_job_contest,
-                TIMESTAMPDIFF(MINUTE, c.start_time, c.end_time) AS duration_min, ${STATE_SQL} AS state
-         FROM contest c WHERE c.contest_id = ? AND ${VISIBLE_CONTEST}`,
+                TIMESTAMPDIFF(MINUTE, c.start_time, c.end_time) AS duration_min, ${STATE_SQL} AS state,
+                ${JOB_FIELDS}
+         FROM contest c ${JOB_JOIN}
+         WHERE c.contest_id = ? AND ${VISIBLE_CONTEST}`,
         [contestId, studentId]
     );
     return row || null;
@@ -111,8 +123,9 @@ router.get("/contests", async (req, res) => {
                     (SELECT COUNT(*) FROM contest_participant pt WHERE pt.contest_id = c.contest_id) AS participants,
                     EXISTS(SELECT 1 FROM contest_participant me WHERE me.contest_id = c.contest_id AND me.student_id = ?) AS registered,
                     (SELECT COUNT(DISTINCT s.problem_id) FROM submission s
-                      WHERE s.contest_id = c.contest_id AND s.student_id = ? AND s.verdict = 'accepted') AS my_solved
-             FROM contest c
+                      WHERE s.contest_id = c.contest_id AND s.student_id = ? AND s.verdict = 'accepted') AS my_solved,
+                    ${JOB_FIELDS}
+             FROM contest c ${JOB_JOIN}
              WHERE ${VISIBLE_CONTEST}
              ORDER BY c.start_time DESC`,
             [studentId, studentId, studentId]
@@ -124,6 +137,7 @@ router.get("/contests", async (req, res) => {
             participants: toNumber(c.participants),
             my_solved: toNumber(c.my_solved),
             registered: Boolean(c.registered),
+            applications_open: Boolean(c.applications_open),
         }));
 
         res.json({
@@ -188,6 +202,7 @@ router.get("/contests/:id", async (req, res) => {
         res.json({
             contest: {
                 ...contest,
+                applications_open: Boolean(contest.applications_open),
                 participants: toNumber(counts[0].participants),
                 problem_count: toNumber(counts[0].problem_count),
             },
@@ -209,6 +224,10 @@ router.post("/contests/:id/register", async (req, res) => {
         const contest = await getContest(studentId, contestId);
         if (!contest) return res.status(404).json({ message: "Contest not found" });
         if (contest.state === "ended") return res.status(409).json({ message: "This contest has already ended" });
+        // job contests are joined only by applying to the job with a CV
+        if (contest.is_job_contest) {
+            return res.status(409).json({ message: "Apply to the job to register for this contest", job_id: contest.job_id });
+        }
 
         await db.query("INSERT IGNORE INTO contest_participant (contest_id, student_id) VALUES (?, ?)", [
             contestId,
@@ -229,6 +248,10 @@ router.get("/contests/:id/standings", async (req, res) => {
         const contest = await getContest(studentId, contestId);
         if (!contest) return res.status(404).json({ message: "Contest not found" });
         if (contest.state === "upcoming") return res.json({ standings: [], me: null });
+        // who entered a job contest shows who applied, so only applicants see it
+        if (contest.is_job_contest && !(await isRegistered(studentId, contestId))) {
+            return res.json({ standings: [], me: null, restricted: true });
+        }
 
         const [people, firstSolves] = await Promise.all([
             query(
