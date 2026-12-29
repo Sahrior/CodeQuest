@@ -556,4 +556,40 @@ router.get("/profile/:id", requireAuth(), async (req, res) => {
     }
 });
 
+router.get("/leaderboard", requireAuth("Student"), async (req, res) => {
+    const myId = req.user.id;
+    const solved = `(SELECT COUNT(*) FROM student_solved_problem v
+                     WHERE v.student_id = s.student_id) AS solved`;
+
+    try {
+        // Top 10 public profiles. Equal ratings share the same place.
+        const [leaders] = await db.query(`
+            SELECT s.student_id, s.name, s.profile_pic_url, s.contest_rating,
+                   RANK() OVER (ORDER BY s.contest_rating DESC) AS place,
+                   ${solved}
+            FROM student s
+            WHERE s.is_profile_public = TRUE
+            ORDER BY s.contest_rating DESC, s.name
+            LIMIT 10
+        `);
+
+        // The logged-in student's own place, even outside the top 10
+        const [mine] = await db.query(
+            `SELECT s.student_id, s.name, s.profile_pic_url, s.contest_rating,
+                    1 + (SELECT COUNT(*) FROM student o
+                         WHERE o.is_profile_public = TRUE
+                           AND o.contest_rating > s.contest_rating) AS place,
+                    ${solved}
+             FROM student s
+             WHERE s.student_id = ?`,
+            [myId]
+        );
+
+        res.json({ leaders, me: mine[0] ?? null });
+    } catch (err) {
+        console.log("Leaderboard error:", err);
+        res.status(500).json({ message: "Could not load the leaderboard" });
+    }
+});
+
 module.exports = router;

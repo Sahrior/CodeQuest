@@ -14,6 +14,7 @@ import Game1 from "./Student/Student_Pages/Game1";
 import Compete from "./Student/Student_Pages/Compete";
 import ContestDetail from "./Student/Student_Pages/ContestDetail";
 import Practice from "./Student/Student_Pages/Practice";
+import LeaderboardPage from "./Student/Student_Pages/LeaderboardPage";
 import ProblemPage from "./Student/Student_Pages/ProblemPage";
 import CompanyHome from "./Company/Company_Pages/CompanyHome";
 import AdminHome from "./Admin/Admin_Pages/AdminHome";
@@ -134,6 +135,14 @@ export default function App() {
         element={
           <ProtectedRoute role="Student">
             <ProblemPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student/leaderboard"
+        element={
+          <ProtectedRoute role="Student">
+            <LeaderboardPage />
           </ProtectedRoute>
         }
       />

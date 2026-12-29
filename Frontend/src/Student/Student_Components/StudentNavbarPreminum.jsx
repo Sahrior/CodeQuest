@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { label: "Play and Learn", path: "/student/games" },
   { label: "Practice", path: "/student/practice" },
   { label: "Compete", path: "/student/compete" },
+  { label: "Leaderboard", path: "/student/leaderboard" },
   { label: "Jobs", path: "/student/jobs" },
   { label: "Interview" },
   { label: "Posts", path: "/student/posts" },

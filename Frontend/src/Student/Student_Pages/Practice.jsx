@@ -4,6 +4,7 @@ import trophy from "./trophy.png";
 import StudentNav from "../Student_Components/StudentNav";
 import { Empty } from "../Student_Components/shared";
 import { formatDateTime, studentRequest } from "../Student_Components/contestShared";
+import Leaderboard from "./Leaderboard";
 
 const card = "rounded-xl border border-stone-200 bg-white p-4";
 const pageBtn =
@@ -262,6 +263,8 @@ export default function Practice() {
               </div>
             </section>
           )}
+
+          <Leaderboard />
 
           {upcoming.length > 0 && (
             <section className={card}>
