@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import StudentNavbar from "../Student_Components/StudentNavbar";
 import StudentNavbarPreminum from "../Student_Components/StudentNavbarPreminum";
 import { Avatar, assetUrl, linkSmall } from "../Student_Components/shared";
+import { formatDateTime, studentRequest } from "../Student_Components/contestShared";
 import { API_URL } from "../../api";
 import { closeSocket } from "../../socketclient";
 
@@ -203,6 +204,112 @@ function PostCard({ post, onLike, onDelete, onReport }) {
   );
 }
 
+const SHORTCUTS = [
+  ["Practice problems", "/student/practice"],
+  ["Contests", "/student/compete"],
+  ["Jobs", "/student/jobs"],
+  ["Play and Learn", "/student/games"],
+];
+
+const panelLink = "block text-sm font-semibold text-stone-800 no-underline hover:text-orange-600";
+
+// Numbers come from the first page of the student's own posts, so "+" means there are more
+function MyActivity({ navigate, postCount }) {
+  const [mine, setMine] = useState(null);
+
+  useEffect(() => {
+    request(navigate, "?scope=mine").then(setMine).catch(() => {});
+  }, [navigate, postCount]);
+
+  if (!mine) return null;
+  const more = mine.has_more ? "+" : "";
+  const stats = [
+    ["Posts", mine.posts.length],
+    ["Likes", mine.posts.reduce((sum, p) => sum + p.like_count, 0)],
+    ["Pending", mine.posts.filter((p) => p.status === "pending").length],
+  ];
+
+  return (
+    <div className="grid grid-cols-3 border-t border-stone-100 py-3">
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <div className="text-lg font-semibold">{value}{more}</div>
+          <div className="text-xs text-stone-500">{label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Panel({ title, to, children }) {
+  return (
+    <section className={`${card} p-4`}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="m-0 text-sm font-semibold">{title}</h2>
+        {to && <Link to={to} className="text-xs font-semibold text-orange-600 no-underline">View all</Link>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Discover({ navigate }) {
+  const [contests, setContests] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [problem, setProblem] = useState(null);
+
+  useEffect(() => {
+    studentRequest(navigate, "/contests").then((d) => setContests(d.upcoming.slice(0, 3))).catch(() => {});
+    studentRequest(navigate, "/jobs?search=").then((d) => setJobs(d.jobs.slice(0, 3))).catch(() => {});
+    studentRequest(navigate, "/problems?page=1&status=unsolved")
+      .then((d) => setProblem(d.problems[new Date().getDate() % d.problems.length] ?? null))
+      .catch(() => {});
+  }, [navigate]);
+
+  return (
+    <>
+      {problem && (
+        <section className="rounded-xl bg-gradient-to-br from-[#1c120d] to-[#7c2d12] p-4 text-white">
+          <p className="m-0 text-xs font-semibold text-orange-300">Problem of the day</p>
+          <p className="m-0 mt-2 font-semibold">{problem.problem_name}</p>
+          <Link to={`/student/problems/${problem.problem_id}`} className="mt-3 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-orange-700 no-underline">
+            Solve now
+          </Link>
+        </section>
+      )}
+
+      {contests.length > 0 && (
+        <Panel title="Upcoming contests" to="/student/compete">
+          <ul className="m-0 list-none space-y-3 p-0">
+            {contests.map((c) => (
+              <li key={c.contest_id}>
+                <Link to={`/student/compete/${c.contest_id}`} className={panelLink}>{c.contest_name}</Link>
+                <span className="text-xs text-stone-500">{formatDateTime(c.start_time)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      {jobs.length > 0 && (
+        <Panel title="Open jobs" to="/student/jobs">
+          <ul className="m-0 list-none space-y-3 p-0">
+            {jobs.map((job) => (
+              <li key={job.job_id} className="flex items-center gap-3">
+                <Avatar name={job.company_name} src={job.logo_url} size={36} />
+                <div className="min-w-0">
+                  <Link to={`/student/jobs/${job.job_id}`} className={`${panelLink} truncate`}>{job.job_name}</Link>
+                  <span className="block truncate text-xs text-stone-500">{job.company_name}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </>
+  );
+}
+
 const Post = () => {
   const navigate = useNavigate();
   const fileInput = useRef(null);
@@ -392,7 +499,7 @@ const Post = () => {
   const canPost = (draft.trim().length > 0 || image) && !posting;
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 [&_button]:font-[inherit] [&_textarea]:font-[inherit]">
+    <div className="min-h-screen bg-stone-50 text-stone-900 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden [&_button]:font-[inherit] [&_textarea]:font-[inherit]">
       <Navbar />
 
       {notice && (
@@ -408,8 +515,8 @@ const Post = () => {
 
       {reportTarget && <ReportDialog submitting={reporting} onCancel={() => setReportTarget(null)} onSubmit={submitReport} />}
 
-      <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 pb-16 pt-6 md:px-6 lg:grid-cols-[16rem_minmax(0,1fr)_17rem]">
-        <aside className="hidden lg:sticky lg:top-24 lg:block">
+      <div className="mx-auto grid w-full max-w-7xl items-start gap-6 px-4 md:px-6 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:grid-cols-[16rem_minmax(0,1fr)_17rem]">
+        <aside className="hidden space-y-4 py-6 lg:block lg:min-h-0 lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {viewer && (
             <section className={`${card} overflow-hidden text-center`}>
               <div className="h-20 bg-gradient-to-br from-[#1c120d] to-[#7c2d12]" />
@@ -422,11 +529,22 @@ const Post = () => {
                 <p className="m-0 font-semibold">{viewer.name}</p>
                 {viewer.headline && <p className="m-0 mt-1 text-xs text-stone-500">{viewer.headline}</p>}
               </div>
+              <MyActivity navigate={navigate} postCount={posts?.length} />
             </section>
           )}
+
+          <Panel title="Shortcuts">
+            <ul className="m-0 list-none space-y-1 p-0">
+              {SHORTCUTS.map(([label, to]) => (
+                <li key={to}>
+                  <Link to={to} className={`${panelLink} rounded-md px-2 py-2 hover:bg-stone-100`}>{label}</Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </aside>
 
-        <main className="mx-auto w-full min-w-0 max-w-2xl">
+        <main className="mx-auto w-full min-w-0 max-w-2xl pb-16 pt-6 lg:min-h-0 lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:pr-2">
           <Link to="/student" className={linkSmall}>
             ← Back to home
           </Link>
@@ -531,7 +649,8 @@ const Post = () => {
           )}
         </main>
 
-        <aside className="hidden lg:sticky lg:top-24 lg:block">
+        <aside className="hidden space-y-4 py-6 lg:block lg:min-h-0 lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <Discover navigate={navigate} />
           <section className={`${card} p-5`}>
             <h2 className="m-0 text-sm font-semibold">Community guidelines</h2>
             <ul className="m-0 mt-3 list-disc space-y-2 pl-4 text-xs leading-relaxed text-stone-500">
