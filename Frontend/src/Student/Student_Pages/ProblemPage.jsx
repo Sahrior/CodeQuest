@@ -310,7 +310,7 @@ function ProblemView({ problemId, contestId }) {
                 {result && (
                   <div className="mt-4 rounded-xl border border-orange-100 bg-orange-50/60 p-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <VerdictBadge verdict={result.verdict} failedTest={result.failed_test} />
+                      <VerdictBadge verdict={result.verdict} failedTest={result.failed_test} blocked={result.is_blocked} aiScore={result.ai_score} />
                       {result.verdict !== "pending" && result.total_tests > 0 && (
                         <span className="text-xs text-stone-500">
                           {result.passed_tests}/{result.total_tests} tests passed
@@ -345,7 +345,7 @@ function ProblemView({ problemId, contestId }) {
                           <tr key={s.submission_id} className="border-t border-orange-50 first:border-0">
                             <td className="py-2 text-xs text-stone-500">{formatDateTime(s.submitted_at)}</td>
                             <td className="py-2">{s.language}</td>
-                            <td className="py-2"><VerdictBadge verdict={s.verdict} failedTest={s.failed_test} /></td>
+                            <td className="py-2"><VerdictBadge verdict={s.verdict} failedTest={s.failed_test} blocked={s.is_blocked} aiScore={s.ai_score} /></td>
                             <td className="py-2 text-right text-xs text-stone-500">{s.runtime_ms === null ? "" : `${s.runtime_ms} ms`}</td>
                           </tr>
                         ))}

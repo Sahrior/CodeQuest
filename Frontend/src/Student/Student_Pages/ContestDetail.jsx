@@ -276,7 +276,7 @@ export default function ContestDetail() {
                                   <span className="font-bold text-orange-600">{s.label}</span> {s.problem_name}
                                 </td>
                                 <td className="py-2.5">{s.language}</td>
-                                <td className="py-2.5"><VerdictBadge verdict={s.verdict} failedTest={s.failed_test} /></td>
+                                <td className="py-2.5"><VerdictBadge verdict={s.verdict} failedTest={s.failed_test} blocked={s.is_blocked} aiScore={s.ai_score} /></td>
                                 <td className="py-2.5">{s.runtime_ms === null ? "—" : `${s.runtime_ms} ms`}</td>
                               </tr>
                             ))}
