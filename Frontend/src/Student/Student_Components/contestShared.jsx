@@ -44,7 +44,14 @@ export const VERDICTS = {
   internal_error: { label: "Judge error", cls: "bg-slate-200 text-slate-700" },
 };
 
-export function VerdictBadge({ verdict, failedTest }) {
+export function VerdictBadge({ verdict, failedTest, blocked, aiScore }) {
+  if (blocked) {
+    return (
+      <span className="rounded-lg bg-red-100 px-2 py-1 text-xs font-semibold text-red-700">
+        Blocked: {Number(aiScore).toFixed(1)}% AI likelihood. Not counted, pending review
+      </span>
+    );
+  }
   const v = VERDICTS[verdict] || VERDICTS.pending;
   const showTest = failedTest && ["wrong_answer", "time_limit", "memory_limit", "runtime_error"].includes(verdict);
 

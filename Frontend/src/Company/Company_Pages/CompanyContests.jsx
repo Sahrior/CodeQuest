@@ -65,6 +65,11 @@ export default function CompanyContests() {
                       Create job with it
                     </Link>
                   )}
+                  {(c.state === "live" || c.state === "ended") && (
+                    <Link to={`/company/contests/${c.contest_id}/submissions`} className={btnOutline}>
+                      Submissions
+                    </Link>
+                  )}
                   {c.editable && (
                     <Link to={`/company/contests/${c.contest_id}/edit`} className={btnOutline}>
                       Edit

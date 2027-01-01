@@ -20,6 +20,7 @@ import CompanyHome from "./Company/Company_Pages/CompanyHome";
 import AdminHome from "./Admin/Admin_Pages/AdminHome";
 import AdminCompanies from "./Admin/Admin_Pages/AdminCompanies";
 import AdminPosts from "./Admin/Admin_Pages/AdminPosts";
+import ContestSubmissions from "./components/ContestSubmissions";
 import AdminContests from "./Admin/Admin_Pages/AdminContests";
 import AdminContestForm from "./Admin/Admin_Pages/AdminContestForm";
 import AdminInterviews from "./Admin/Admin_Pages/AdminInterviews";
@@ -324,6 +325,22 @@ export default function App() {
         element={
           <ProtectedRoute role="Company">
             <CompanyContestForm />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/contests/:id/submissions"
+        element={
+          <ProtectedRoute role="Admin">
+            <ContestSubmissions role="Admin" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/company/contests/:id/submissions"
+        element={
+          <ProtectedRoute role="Company">
+            <ContestSubmissions role="Company" />
           </ProtectedRoute>
         }
       />
