@@ -328,6 +328,8 @@ const tables = {
             admin_id INT UNSIGNED NULL,
             ai_score DECIMAL(5,2) NULL,
             is_flagged BOOLEAN NOT NULL DEFAULT FALSE,
+            is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+            manual_override BOOLEAN NOT NULL DEFAULT FALSE,
             reason TEXT,
             reviewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
@@ -551,6 +553,13 @@ const createView = `
     WHERE verdict = 'accepted'
 `;
 
+// Submissions that count in a contest (everything except blocked ones)
+const createCountedView = `
+    CREATE OR REPLACE VIEW counted_submission AS
+    SELECT s.* FROM submission s WHERE NOT EXISTS
+    (SELECT 1 FROM submission_review r WHERE r.submission_id = s.submission_id AND r.is_blocked)
+`;
+
 async function init() {
     const connection = await mysql.createConnection({
         host: process.env.DB_HOST,
@@ -576,6 +585,15 @@ async function init() {
 
         await connection.query(createView);
         console.log("View student_solved_problem created!");
+
+        // Databases made before the AI detector do not have these columns yet
+        for (const column of ["is_blocked", "manual_override"]) {
+            await connection
+                .query(`ALTER TABLE submission_review ADD COLUMN ${column} BOOLEAN NOT NULL DEFAULT FALSE`)
+                .catch((err) => { if (err.code !== "ER_DUP_FIELDNAME") throw err; });
+        }
+        await connection.query(createCountedView);
+        console.log("View counted_submission created!");
 
         await connection.query(dropTrigger);
         await connection.query(createTrigger);
