@@ -76,7 +76,7 @@ async function finalizeShortlist(jobId) {
         ]);
         const [solves] = await conn.query(
             `SELECT s.student_id, s.problem_id, cp.points, MIN(s.submitted_at) AS solved_at
-             FROM submission s
+             FROM counted_submission s
              JOIN contest_problem cp ON cp.contest_id = s.contest_id AND cp.problem_id = s.problem_id
              WHERE s.contest_id = ? AND s.verdict = 'accepted'
              GROUP BY s.student_id, s.problem_id, cp.points`,

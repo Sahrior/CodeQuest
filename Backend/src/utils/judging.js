@@ -1,5 +1,6 @@
 const db = require("../config/db").promise();
 const { getLanguages, runBatch, sameOutput } = require("./engine");
+const { checkSubmission } = require("../ai/aiDetector");
 
 const query = (sql, params = []) => db.query(sql, params).then(([rows]) => rows);
 const clip = (text, max) => {
@@ -48,7 +49,7 @@ async function refreshContestScore(contestId, studentId) {
              FROM contest_problem cp
              WHERE cp.contest_id = ?
                AND cp.problem_id IN (
-                   SELECT DISTINCT s.problem_id FROM submission s
+                   SELECT DISTINCT s.problem_id FROM counted_submission s
                    WHERE s.contest_id = ? AND s.student_id = ? AND s.verdict = 'accepted'
                )
          )
@@ -127,6 +128,8 @@ async function judge(submissionId) {
 }
 
 async function judgeSubmission(submissionId) {
+    // AI check runs first, so a blocked solution never reaches the scoreboard
+    await checkSubmission(submissionId).catch((err) => console.log("AI check failed:", err.message));
     try {
         await judge(submissionId);
     } catch (err) {
@@ -153,4 +156,4 @@ async function resumePending() {
     }
 }
 
-module.exports = { judgeSubmission, resumePending };
+module.exports = { judgeSubmission, resumePending, refreshContestScore };
