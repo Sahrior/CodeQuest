@@ -222,7 +222,7 @@ router.get("/contests/:id/stats", async (req, res) => {
             query(
                 `SELECT cp.problem_id, cp.points, p.problem_name,
                         (SELECT COUNT(*) FROM submission s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id) AS attempts,
-                        (SELECT COUNT(DISTINCT s.student_id) FROM submission s
+                        (SELECT COUNT(DISTINCT s.student_id) FROM counted_submission s
                           WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.verdict = 'accepted') AS solved_by
                  FROM contest_problem cp JOIN problem p ON p.problem_id = cp.problem_id
                  WHERE cp.contest_id = ? ORDER BY cp.problem_order, cp.problem_id`,

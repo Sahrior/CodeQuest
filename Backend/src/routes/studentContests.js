@@ -122,7 +122,7 @@ router.get("/contests", async (req, res) => {
                     (SELECT COUNT(*) FROM contest_problem cp WHERE cp.contest_id = c.contest_id) AS problem_count,
                     (SELECT COUNT(*) FROM contest_participant pt WHERE pt.contest_id = c.contest_id) AS participants,
                     EXISTS(SELECT 1 FROM contest_participant me WHERE me.contest_id = c.contest_id AND me.student_id = ?) AS registered,
-                    (SELECT COUNT(DISTINCT s.problem_id) FROM submission s
+                    (SELECT COUNT(DISTINCT s.problem_id) FROM counted_submission s
                       WHERE s.contest_id = c.contest_id AND s.student_id = ? AND s.verdict = 'accepted') AS my_solved,
                     ${JOB_FIELDS}
              FROM contest c ${JOB_JOIN}
@@ -175,9 +175,9 @@ router.get("/contests/:id", async (req, res) => {
         if (canView) {
             const rows = await query(
                 `SELECT cp.problem_id, cp.points, p.problem_name, p.problem_tag, p.problem_rating,
-                        (SELECT COUNT(DISTINCT s.student_id) FROM submission s
+                        (SELECT COUNT(DISTINCT s.student_id) FROM counted_submission s
                           WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.verdict = 'accepted') AS solved_by,
-                        EXISTS(SELECT 1 FROM submission s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id
+                        EXISTS(SELECT 1 FROM counted_submission s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id
                                 AND s.student_id = ? AND s.verdict = 'accepted') AS solved,
                         EXISTS(SELECT 1 FROM submission s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id
                                 AND s.student_id = ?) AS attempted
@@ -262,7 +262,7 @@ router.get("/contests/:id/standings", async (req, res) => {
             ),
             query(
                 `SELECT student_id, problem_id, MIN(submitted_at) AS solved_at
-                 FROM submission WHERE contest_id = ? AND verdict = 'accepted'
+                 FROM counted_submission WHERE contest_id = ? AND verdict = 'accepted'
                  GROUP BY student_id, problem_id`,
                 [contestId]
             ),
@@ -311,7 +311,8 @@ router.get("/contests/:id/my-submissions", async (req, res) => {
 
         const rows = await query(
             `SELECT s.submission_id, s.problem_id, p.problem_name, s.language, s.verdict, s.runtime_ms,
-                    s.memory_kb, s.failed_test, s.submitted_at
+                    (SELECT ai_score FROM submission_review r WHERE r.submission_id = s.submission_id) AS ai_score,
+                    (SELECT is_blocked FROM submission_review r WHERE r.submission_id = s.submission_id) AS is_blocked, s.memory_kb, s.failed_test, s.submitted_at
              FROM submission s JOIN problem p ON p.problem_id = s.problem_id
              WHERE s.contest_id = ? AND s.student_id = ?
              ORDER BY s.submission_id DESC LIMIT 100`,
@@ -503,7 +504,8 @@ router.get("/submissions/:id", async (req, res) => {
     try {
         const [row] = await query(
             `SELECT submission_id, problem_id, contest_id, language, code, verdict, runtime_ms, memory_kb,
-                    failed_test, passed_tests, total_tests, judge_message, submitted_at
+                    (SELECT ai_score FROM submission_review r WHERE r.submission_id = submission.submission_id) AS ai_score,
+                    (SELECT is_blocked FROM submission_review r WHERE r.submission_id = submission.submission_id) AS is_blocked, failed_test, passed_tests, total_tests, judge_message, submitted_at
              FROM submission WHERE submission_id = ? AND student_id = ?`,
             [submissionId, req.user.id]
         );
@@ -521,7 +523,8 @@ router.get("/problems/:id/submissions", async (req, res) => {
 
     try {
         const rows = await query(
-            `SELECT submission_id, language, verdict, runtime_ms, memory_kb, failed_test, submitted_at
+            `SELECT submission_id, (SELECT ai_score FROM submission_review r WHERE r.submission_id = submission.submission_id) AS ai_score,
+                    (SELECT is_blocked FROM submission_review r WHERE r.submission_id = submission.submission_id) AS is_blocked, language, verdict, runtime_ms, memory_kb, failed_test, submitted_at
              FROM submission WHERE problem_id = ? AND student_id = ?
              ORDER BY submission_id DESC LIMIT 20`,
             [problemId, req.user.id]
