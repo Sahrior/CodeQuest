@@ -70,6 +70,10 @@ app.use("/api/admin", adminRoutes);
 const adminContestRoutes = require("./routes/adminContests");
 app.use("/api/admin", adminContestRoutes);
 
+const contestSubmissions = require("./routes/contestSubmissions");
+app.use("/api/admin", contestSubmissions("Admin"));
+app.use("/api/company", contestSubmissions("Company"));
+
 app.get("/", (req, res) => {
     res.json({ message: "CodeQuest API is running" });
 });
